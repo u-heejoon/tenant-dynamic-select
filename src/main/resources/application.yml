@@ -1,0 +1,44 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: demo2
+  datasource:
+    # 실제 커넥션은 MultiTenantConnectionProvider가 뽑으므로 여기 기본 DS는 쓰지 않음.
+    # (EntityManagerFactoryBuilder가 DS를 요구하는 경우 dummy DS 또는 아무 값 둬도 됨)
+    hikari:
+      maximum-pool-size: 2
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        show_sql: false
+        format_sql: true
+        # 멀티테넌시는 Bean으로 주입 (JpaConfig 참고)
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      # password: your_redis_password
+
+logging:
+  level:
+    com.example: INFO
+    org.hibernate.SQL: DEBUG        # 필요시
+    org.hibernate.orm.jdbc.bind: TRACE
+
+# 외부 API 엔드포인트 (테넌트 DB 설정을 조회)
+tenant-config:
+  base-url: http://localhost:19090   # 예시 (mock 서버 혹은 실제 CMDB API)
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      tenantConfigApi:
+        slidingWindowSize: 20
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3
+        minimumNumberOfCalls: 10

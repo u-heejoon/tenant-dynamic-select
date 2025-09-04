@@ -1,0 +1,89 @@
+version: "3.9"
+
+networks:
+  mtnet:
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 20
+    networks: [mtnet]
+
+  mariadb-tenant-a:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpw
+      MARIADB_DATABASE: tenant_a
+      MARIADB_USER: appuser
+      MARIADB_PASSWORD: apppass
+    ports: [ "3307:3306" ]
+    volumes:
+      - ./db/tenant-a/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p$${MARIADB_ROOT_PASSWORD} --silent" ]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    networks: [ mtnet ]
+
+  mariadb-tenant-b:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpw
+      MARIADB_DATABASE: tenant_b
+      MARIADB_USER: appuser
+      MARIADB_PASSWORD: apppass
+    ports: [ "3308:3306" ]
+    volumes:
+      - ./db/tenant-b/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: [ "CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p$${MARIADB_ROOT_PASSWORD} --silent" ]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+    networks: [ mtnet ]
+
+  wiremock:
+    image: wiremock/wiremock:3.7.0
+    command: ["--verbose", "--global-response-templating"]
+    ports:
+      - "19090:8080"
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/__admin"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [mtnet]
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      # 아래 두 값은 application-docker.yml에서 참조
+      SPRING_DATA_REDIS_HOST: redis
+      TENANT_CONFIG_BASE_URL: http://wiremock:8080
+    ports:
+      - "8082:8081"
+    depends_on:
+      redis:
+        condition: service_healthy
+      mariadb-tenant-a:
+        condition: service_healthy
+      mariadb-tenant-b:
+        condition: service_healthy
+      wiremock:
+        condition: service_healthy
+    networks: [mtnet]

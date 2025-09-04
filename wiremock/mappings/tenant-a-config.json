@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/tenants/tenant_a/db-config"
+  },
+  "response": {
+    "status": 200,
+    "jsonBody": {
+      "host": "mariadb-tenant-a",
+      "port": 3306,
+      "database": "tenant_a",
+      "username": "appuser",
+      "password": "apppass",
+      "driverClassName": "org.mariadb.jdbc.Driver",
+      "jdbcUrl": "jdbc:mariadb://mariadb-tenant-a:3306/tenant_a?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC",
+      "version": 1,
+      "ttlSeconds": 1800
+    },
+    "headers": {
+      "Content-Type": "application/json"
+    }
+  }
+}
